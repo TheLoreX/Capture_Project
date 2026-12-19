@@ -1,0 +1,55 @@
+[[permission]]
+identifier = "allow-get-debug-mode"
+description = "Allows reading the OCR debug overlay setting."
+commands.allow = ["get_debug_mode"]
+
+[[permission]]
+identifier = "allow-set-debug-mode"
+description = "Allows changing the OCR debug overlay setting."
+commands.allow = ["set_debug_mode"]
+
+[[permission]]
+identifier = "allow-get-permissions-status"
+description = "Allows reading the Android screen and overlay permission states."
+commands.allow = ["get_permissions_status"]
+
+[[permission]]
+identifier = "allow-open-overlay-permission-settings"
+description = "Allows opening Android overlay permission settings."
+commands.allow = ["open_overlay_permission_settings"]
+
+[[permission]]
+identifier = "allow-set-floating-button"
+description = "Allows enabling or disabling the floating capture button."
+commands.allow = ["set_floating_button"]
+
+[[permission]]
+identifier = "allow-set-screen-share"
+description = "Allows starting or stopping an Android screen capture session."
+commands.allow = ["set_screen_share"]
+
+
+[[permission]]
+identifier = "allow-get-chatgpt-connection"
+description = "Allows reading ChatGPT connection status."
+commands.allow = ["get_chatgpt_connection"]
+
+[[permission]]
+identifier = "allow-connect-chatgpt"
+description = "Allows connecting a ChatGPT account."
+commands.allow = ["connect_chatgpt"]
+
+[[permission]]
+identifier = "allow-disconnect-chatgpt"
+description = "Allows disconnecting a ChatGPT account."
+commands.allow = ["disconnect_chatgpt"]
+
+[[permission]]
+identifier = "allow-open-chatgpt-usage"
+description = "Allows opening ChatGPT usage settings."
+commands.allow = ["open_chatgpt_usage"]
+
+[[permission]]
+identifier = "allow-send-chatgpt-test"
+description = "Allows sending a test prompt to ChatGPT and receiving its response."
+commands.allow = ["send_chatgpt_test"]

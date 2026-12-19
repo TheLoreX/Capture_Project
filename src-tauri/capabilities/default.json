@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capability for the main window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-get-debug-mode",
+    "allow-set-debug-mode",
+    "allow-get-permissions-status",
+    "allow-open-overlay-permission-settings",
+    "allow-set-floating-button",
+    "allow-set-screen-share",
+    "allow-get-chatgpt-connection",
+    "allow-connect-chatgpt",
+    "allow-disconnect-chatgpt",
+    "allow-open-chatgpt-usage",
+    "allow-send-chatgpt-test"
+  ]
+}
