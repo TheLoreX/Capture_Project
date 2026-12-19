@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Android release signing credentials
+src-tauri/gen/android/keystore.properties
+*.jks

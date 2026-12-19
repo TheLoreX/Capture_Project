@@ -72,6 +72,8 @@ class ScreenOcrService : Service() {
   private var lastRegionKey: String? = null
   private var pendingCapture: OcrCapture? = null
   private var recognitionRunning = false
+  @Volatile private var ocrInitializationFailed = false
+  @Volatile private var lastOcrError: String? = null
   private var latestGeneration = 0L
   private var latestSnapshot: OcrSnapshot? = null
   private var pendingTap: PointF? = null
@@ -300,11 +302,14 @@ class ScreenOcrService : Service() {
         val red = source.get(offset).toInt() and 0xff
         val green = source.get(offset + 1).toInt() and 0xff
         val blue = source.get(offset + 2).toInt() and 0xff
-        val alpha = source.get(offset + 3).toInt() and 0xff
-        colors[y * width + x] = (alpha shl 24) or (red shl 16) or (green shl 8) or blue
+        // VirtualDisplay screenshots can provide a zero alpha byte even though
+        // the RGB channels contain the visible, already-composited screen.
+        // Preserve the screen colors and make the OCR bitmap fully opaque.
+        colors[y * width + x] = (0xff shl 24) or (red shl 16) or (green shl 8) or blue
       }
     }
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+      it.setHasAlpha(false)
       it.setPixels(colors, 0, width, 0, 0, width, height)
     }
   }
@@ -322,7 +327,13 @@ class ScreenOcrService : Service() {
     val capture = pendingCapture ?: return
     pendingCapture = null
     recognitionRunning = true
+    if (ocrInitializationFailed) {
+      capture.bitmap.recycle()
+      recognitionRunning = false
+      return
+    }
     val callbackExecutor = java.util.concurrent.Executor { task -> worker?.post { task.run() } }
+    try {
     recognizer.process(InputImage.fromBitmap(capture.bitmap, 0))
       .addOnSuccessListener(callbackExecutor) { result ->
         val words = result.textBlocks.flatMap { block ->
@@ -334,7 +345,11 @@ class ScreenOcrService : Service() {
           }
         }
         if (capture.generation == latestGeneration) {
+          lastOcrError = null
           latestSnapshot = OcrSnapshot(capture.generation, Rect(capture.region), words)
+          if (words.isEmpty()) {
+            android.util.Log.w("CaptureOCR", "ML Kit completed without word boxes. textBlocks=${result.textBlocks.size}, textLength=${result.text.length}, region=${capture.region}")
+          }
           getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
             .putString(KEY_LATEST_TEXT, result.text.trim())
             .apply()
@@ -342,8 +357,10 @@ class ScreenOcrService : Service() {
           resolvePendingTap()
         }
       }
-      .addOnFailureListener(callbackExecutor) {
+      .addOnFailureListener(callbackExecutor) { error ->
         if (capture.generation == latestGeneration) {
+          lastOcrError = error.message ?: error.javaClass.simpleName
+          android.util.Log.e("CaptureOCR", "ML Kit text recognition failed.", error)
           latestSnapshot = OcrSnapshot(capture.generation, Rect(capture.region), emptyList())
           refreshDebugOverlay()
           resolvePendingTap()
@@ -354,6 +371,18 @@ class ScreenOcrService : Service() {
         recognitionRunning = false
         if (pendingCapture != null) recognizeLatest()
       }
+    } catch (error: Throwable) {
+      ocrInitializationFailed = true
+      lastOcrError = error.message ?: error.javaClass.simpleName
+      android.util.Log.e("CaptureOCR", "ML Kit recognizer initialization failed; OCR paused for this capture session.", error)
+      if (!capture.bitmap.isRecycled) capture.bitmap.recycle()
+      recognitionRunning = false
+      if (capture.generation == latestGeneration) {
+        latestSnapshot = OcrSnapshot(capture.generation, Rect(capture.region), emptyList())
+        refreshDebugOverlay()
+        resolvePendingTap()
+      }
+    }
   }
 
   private fun handleWordTap(screenX: Float, screenY: Float) {
@@ -387,6 +416,9 @@ class ScreenOcrService : Service() {
     refreshDebugOverlay()
     if (hit?.text.isNullOrBlank()) {
       removePopup()
+      val ocrError = lastOcrError
+      val message = if (ocrError != null) "OCR çalışmadı: $ocrError" else "OCR metin bulamadı. Alanın içindeki metni ve OCR kutularını kontrol et."
+      android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
       return
     }
     val fullText = snapshot.words.joinToString(" ") { it.text }.trim()

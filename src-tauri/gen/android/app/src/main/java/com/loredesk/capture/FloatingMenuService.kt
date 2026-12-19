@@ -21,6 +21,7 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import kotlin.math.abs
 
 class FloatingMenuService : Service() {
@@ -360,17 +361,37 @@ class FloatingMenuService : Service() {
     val frame = PinnedAreaView(this).apply {
       setFrameVisible(menu != null)
       isClickable = true
-      setOnTouchListener { _, event ->
+      setOnTouchListener { touchedView, event ->
         if (event.actionMasked == MotionEvent.ACTION_UP) {
+          if (!ScreenOcrService.isCapturing) {
+            android.widget.Toast.makeText(
+              this@FloatingMenuService,
+              "Kelime seçmek için önce ekran aktarımını başlatıp izin ver.",
+              android.widget.Toast.LENGTH_LONG
+            ).show()
+            return@setOnTouchListener true
+          }
+          val regionPrefs = getSharedPreferences(ScreenOcrService.PREFERENCES, MODE_PRIVATE)
+          val regionLeft = regionPrefs.getInt(ScreenOcrService.KEY_LEFT, rect.left.toInt())
+          val regionTop = regionPrefs.getInt(ScreenOcrService.KEY_TOP, rect.top.toInt())
+          val regionRight = regionPrefs.getInt(ScreenOcrService.KEY_RIGHT, rect.right.toInt())
+          val regionBottom = regionPrefs.getInt(ScreenOcrService.KEY_BOTTOM, rect.bottom.toInt())
+          val tapX = regionLeft + event.x * (regionRight - regionLeft).coerceAtLeast(1) / touchedView.width.coerceAtLeast(1)
+          val tapY = regionTop + event.y * (regionBottom - regionTop).coerceAtLeast(1) / touchedView.height.coerceAtLeast(1)
           val tapIntent = Intent(this@FloatingMenuService, ScreenOcrService::class.java).apply {
             action = ScreenOcrService.ACTION_SELECT_WORD
-            putExtra(ScreenOcrService.EXTRA_TAP_X, event.rawX)
-            putExtra(ScreenOcrService.EXTRA_TAP_Y, event.rawY)
+            putExtra(ScreenOcrService.EXTRA_TAP_X, tapX)
+            putExtra(ScreenOcrService.EXTRA_TAP_Y, tapY)
           }
           try {
-            startService(tapIntent)
-          } catch (_: IllegalStateException) {
-            // The OCR service is started as a foreground service with capture consent.
+            ContextCompat.startForegroundService(this@FloatingMenuService, tapIntent)
+          } catch (error: RuntimeException) {
+            android.util.Log.e("CaptureOCR", "Kelime dokunuşu OCR servisine iletilemedi.", error)
+            android.widget.Toast.makeText(
+              this@FloatingMenuService,
+              "Kelime seçimi başlatılamadı. Ekran aktarımını yeniden başlat.",
+              android.widget.Toast.LENGTH_LONG
+            ).show()
           }
         }
         true

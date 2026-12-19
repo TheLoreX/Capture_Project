@@ -19,3 +19,9 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# ML Kit Text Recognition uses runtime-loaded components in release builds.
+-keep class com.google.mlkit.vision.text.** { *; }
+-keep class com.google.mlkit.common.sdkinternal.ExecutorSelector { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_text_common.** { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_text_bundled_common.** { *; }
